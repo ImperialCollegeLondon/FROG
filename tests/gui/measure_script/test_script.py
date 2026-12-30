@@ -80,6 +80,25 @@ def test_parse_script(data: dict[str, Any], raises: Any) -> None:
         parse_script(yaml.safe_dump(data))
 
 
+@pytest.mark.parametrize("script", ("", "# only a comment", "hello", "1", "- 1"))
+def test_parse_script_not_mapping(script: str) -> None:
+    """Check that a ParseError is raised if the top level is not a mapping."""
+    with pytest.raises(ParseError):
+        parse_script(script)
+
+
+@pytest.mark.parametrize("contents", (b"", b"\xff\xfe\x00\x81"))
+@patch("frog.gui.measure_script.script.show_error_message")
+def test_try_load_invalid_file(
+    show_error_mock: Any, contents: bytes, tmp_path: Path, qtbot
+) -> None:
+    """Test that try_load() shows an error message for empty and binary files."""
+    path = tmp_path / "script.yaml"
+    path.write_bytes(contents)
+    assert Script.try_load(QWidget(), path) is None
+    show_error_mock.assert_called_once()
+
+
 _SCRIPT_PATH = Path(__file__).parent / "test_script.yaml"
 
 
