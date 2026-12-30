@@ -264,7 +264,7 @@ class ScriptRunner(StateMachine):
             return
 
         # Stepper motor messages
-        pub.unsubscribe(self.finish_moving, f"device.{STEPPER_MOTOR_TOPIC}.move.end")
+        pub.unsubscribe(self._on_move_end, f"device.{STEPPER_MOTOR_TOPIC}.move.end")
         pub.unsubscribe(
             self._on_stepper_motor_error, f"device.error.{STEPPER_MOTOR_TOPIC}"
         )
@@ -282,8 +282,12 @@ class ScriptRunner(StateMachine):
 
     def on_exit_not_running(self) -> None:
         """Subscribe to pubsub messages for the stepper motor and spectrometer."""
-        # Listen for stepper motor messages
-        pub.subscribe(self.finish_moving, f"device.{STEPPER_MOTOR_TOPIC}.move.end")
+        # Listen for stepper motor messages.
+        #
+        # NB: Don't subscribe state machine events (e.g. self.finish_moving) directly.
+        # They are temporary objects created on attribute access and, as pubsub only
+        # keeps weak references to listeners, they would be unsubscribed immediately.
+        pub.subscribe(self._on_move_end, f"device.{STEPPER_MOTOR_TOPIC}.move.end")
         pub.subscribe(
             self._on_stepper_motor_error, f"device.error.{STEPPER_MOTOR_TOPIC}"
         )
@@ -398,6 +402,10 @@ class ScriptRunner(StateMachine):
                 self.finish_waiting_for_move()
             case self.waiting_to_measure:
                 self._request_measurement()
+
+    def _on_move_end(self, moved_to: float) -> None:
+        """Finish the moving stage when the stepper motor has stopped."""
+        self.finish_moving()
 
     def _on_stepper_motor_error(
         self, instance: DeviceInstanceRef, error: BaseException

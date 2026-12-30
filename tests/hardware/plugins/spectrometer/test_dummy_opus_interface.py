@@ -12,6 +12,7 @@ from frog.hardware.plugins.spectrometer.dummy_opus_interface import (
     OPUSErrorInfo,
     OPUSStateMachine,
 )
+from frog.spectrometer_status import SpectrometerStatus
 
 
 @pytest.fixture
@@ -66,7 +67,7 @@ def test_sm_connect(sm: OPUSStateMachine) -> None:
     """Test the connect() method."""
     assert sm.current_state == OPUSStateMachine.idle
     observer = _MockObserver()
-    sm.add_observer(observer)
+    sm.add_listener(observer)
     sm.connect()
     observer.assert_has_states(OPUSStateMachine.connecting, OPUSStateMachine.connected)
 
@@ -76,7 +77,7 @@ def test_sm_start(sm: OPUSStateMachine) -> None:
     with patch.object(sm, "measure_timer") as timer_mock:
         sm.current_state = OPUSStateMachine.connected
         observer = _MockObserver()
-        sm.add_observer(observer)
+        sm.add_listener(observer)
         sm.start()
         observer.assert_has_states(OPUSStateMachine.measuring)
         timer_mock.start.assert_called_once_with()
@@ -87,7 +88,7 @@ def test_sm_stop(sm: OPUSStateMachine) -> None:
     with patch.object(sm, "measure_timer") as timer_mock:
         sm.current_state = OPUSStateMachine.measuring
         observer = _MockObserver()
-        sm.add_observer(observer)
+        sm.add_listener(observer)
         sm.cancel()
         observer.assert_has_states(
             OPUSStateMachine.cancelling, OPUSStateMachine.connected
@@ -105,8 +106,27 @@ def test_init(sm_mock: Mock) -> None:
         opus = DummyOPUSInterface(1.0)
         assert opus.state_machine is sm
         sm_mock.assert_called_once_with(1.0)
-        sm.add_observer.assert_called_once_with(opus)
+        sm.add_listener.assert_called_once_with(opus)
         state_mock.assert_called_once_with(sm.current_state)
+
+
+def test_connect_and_measure(sendmsg_mock: MagicMock, qtbot) -> None:
+    """Test that status changes are broadcast when using a real state machine."""
+    opus = DummyOPUSInterface()
+    sendmsg_mock.reset_mock()
+
+    opus.connect()
+    opus.start_measuring()
+    opus.state_machine._on_measure_finished()
+
+    statuses = [call.kwargs["status"] for call in sendmsg_mock.call_args_list]
+    assert statuses == [
+        SpectrometerStatus.CONNECTING,
+        SpectrometerStatus.CONNECTED,
+        SpectrometerStatus.MEASURING,
+        SpectrometerStatus.FINISHING,
+        SpectrometerStatus.CONNECTED,
+    ]
 
 
 def test_close(opus: DummyOPUSInterface) -> None:
