@@ -40,9 +40,12 @@ class EventCounter:
         self._on_target_reached = on_target_reached
         self._on_below_target = on_below_target
 
+        self._open_devices: set[str] = set()
+        """The names of the devices which are currently open."""
+
         # Subscribe to devices' open/close messages
         for name in device_names:
-            pub.subscribe(self.increment, f"device.opened.{name}")
+            pub.subscribe(self._on_device_opened, f"device.opened.{name}")
             pub.subscribe(self._on_device_closed, f"device.closed.{name}")
 
     def increment(self) -> None:
@@ -57,6 +60,24 @@ class EventCounter:
         if self._count == self._target_count - 1:
             self._on_below_target()
 
+    def _on_device_opened(self, topic: Any = pub.AUTO_TOPIC) -> None:
+        """Increase the counter on device open.
+
+        Args:
+            topic: The message's topic (supplied by pubsub)
+        """
+        name = topic.getName().removeprefix("device.opened.")
+        if name not in self._open_devices:
+            self._open_devices.add(name)
+            self.increment()
+
     def _on_device_closed(self, instance: DeviceInstanceRef) -> None:
-        """Decrease the counter on device close."""
-        self.decrement()
+        """Decrease the counter on device close.
+
+        Closed messages are also sent for devices which failed to open. These must be
+        ignored or the count will be too low when the device is opened successfully.
+        """
+        name = str(instance)
+        if name in self._open_devices:
+            self._open_devices.remove(name)
+            self.decrement()

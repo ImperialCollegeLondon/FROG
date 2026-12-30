@@ -3,10 +3,12 @@
 from collections.abc import Sequence
 from contextlib import nullcontext as does_not_raise
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
+from pubsub import pub
 
+from frog.device_info import DeviceInstanceRef
 from frog.gui.event_counter import EventCounter
 
 
@@ -25,7 +27,7 @@ def test_init_with_devices(subscribe_mock: MagicMock) -> None:
     """Test EventCounter's constructor when device names are given as arguments."""
     counter = EventCounter(MagicMock(), MagicMock(), device_names=("my_device",))
     assert counter._target_count == 1
-    subscribe_mock.assert_any_call(counter.increment, "device.opened.my_device")
+    subscribe_mock.assert_any_call(counter._on_device_opened, "device.opened.my_device")
     subscribe_mock.assert_any_call(counter._on_device_closed, "device.closed.my_device")
 
 
@@ -93,9 +95,42 @@ def test_decrement_no_call() -> None:
     on_below_target.assert_not_called()
 
 
-def test_on_device_closed() -> None:
-    """Test the _on_device_closed() method."""
-    counter = EventCounter(lambda: None, lambda: None, device_names=("some_device",))
-    with patch.object(counter, "decrement") as decrement_mock:
-        counter._on_device_closed(MagicMock())
-        decrement_mock.assert_called_once_with()
+def test_device_open_close() -> None:
+    """Test that the counter follows devices being opened and closed."""
+    on_target_reached = MagicMock()
+    on_below_target = MagicMock()
+    counter = EventCounter(
+        on_target_reached, on_below_target, device_names=("some_device",)
+    )
+    instance = DeviceInstanceRef("some_device")
+
+    pub.sendMessage("device.opened.some_device")
+    assert counter._count == 1
+    on_target_reached.assert_called_once_with()
+    on_below_target.assert_not_called()
+
+    pub.sendMessage("device.closed.some_device", instance=instance)
+    assert counter._count == 0
+    on_below_target.assert_called_once_with()
+
+
+def test_device_open_after_failure() -> None:
+    """Test that a failed attempt to open a device doesn't affect the count.
+
+    When a device fails to open, a closed message is sent without a preceding opened
+    message.
+    """
+    on_target_reached = MagicMock()
+    on_below_target = MagicMock()
+    counter = EventCounter(
+        on_target_reached, on_below_target, device_names=("some_device",)
+    )
+
+    pub.sendMessage(
+        "device.closed.some_device", instance=DeviceInstanceRef("some_device")
+    )
+    assert counter._count == 0
+    on_below_target.assert_not_called()
+
+    pub.sendMessage("device.opened.some_device")
+    on_target_reached.assert_called_once_with()
