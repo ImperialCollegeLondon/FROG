@@ -560,7 +560,7 @@ requires-dist = [
     { name = "pyserial", specifier = ">=3.5,<4.0" },
     { name = "pyside6", specifier = ">=6.11.2,<7.0.0" },
     { name = "python-slugify", specifier = ">=9.2.0" },
-    { name = "python-statemachine", specifier = "~=2.3.6" },
+    { name = "python-statemachine", specifier = ">=3.2.3,<4.0.0" },
     { name = "pyyaml", specifier = ">=6.0.4,<7.0" },
     { name = "schema", specifier = ">=0.7.7,<1.0.0" },
 ]
@@ -1787,11 +1787,11 @@ wheels = [
 
 [[package]]
 name = "python-statemachine"
-version = "2.3.6"
+version = "3.2.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/20/c9/7034a362ce151f9fa0ead5630727a16122f7a5ed235d42447910dff95b6a/python_statemachine-2.3.6.tar.gz", hash = "sha256:9cb4040ca7f2158d3cd46f36a77b420b6ef95a90223928a7f3cab232a70bd560", size = 36735, upload-time = "2024-09-11T20:53:20.612Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/bf/50bb5670c06116cd0aab14a304e47de4f8a0a3ac5ed5b91d4b5353d0c68d/python_statemachine-3.2.3.tar.gz", hash = "sha256:78a2a8ecb10a00015dd5f0ebc953505404ec25d899f13f473738aa5b104555ad", size = 870172, upload-time = "2026-12-29T02:23:01.861Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/39/04/19a44b549cbaae1ac6c2acc58afb96b71209da866713877f40aab2f45de6/python_statemachine-2.3.6-py3-none-any.whl", hash = "sha256:0001b02cbe2f5b2420c423b5b3e3a33915447ac6d9735219c929e2378d454f5f", size = 41529, upload-time = "2024-09-11T20:53:19.211Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/1c/b3a316997f92cdb96ba84479be69b51e39f9699178aa7f0031b3e2fde4ae/python_statemachine-3.2.3-py3-none-any.whl", hash = "sha256:fa7d7bbbc1e3c014f7509649bcc5c9d4a6bad5dd35a53b55459073f02be5a896", size = 168465, upload-time = "2026-12-29T02:23:00.371Z" },
 ]
 
 [[package]]

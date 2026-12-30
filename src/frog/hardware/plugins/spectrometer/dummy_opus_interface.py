@@ -128,10 +128,10 @@ class DummyOPUSInterface(
         """An object representing the internal state of the device."""
 
         # Monitor state changes
-        self.state_machine.add_observer(self)
+        self.state_machine.add_listener(self)
 
         # Broadcast initial status
-        self.on_enter_state(self.state_machine.current_state)
+        self.on_enter_state(self.state_machine.current_state)  # type: ignore[arg-type]
 
     def close(self) -> None:
         """Close the device.

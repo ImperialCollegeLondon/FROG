@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, call, patch
 
 import pytest
+from pubsub import pub
 from statemachine import State
 
 from frog.config import SPECTROMETER_TOPIC, STEPPER_MOTOR_TOPIC
@@ -62,7 +63,7 @@ def test_start_moving(
     # Check subscriptions
     subscribe_mock.assert_has_calls(
         (
-            call(runner.finish_moving, f"device.{STEPPER_MOTOR_TOPIC}.move.end"),
+            call(runner._on_move_end, f"device.{STEPPER_MOTOR_TOPIC}.move.end"),
             call(runner._on_stepper_motor_error, f"device.error.{STEPPER_MOTOR_TOPIC}"),
             call(runner._on_spectrometer_error, f"device.error.{SPECTROMETER_TOPIC}"),
         ),
@@ -97,7 +98,7 @@ def test_finish_moving(
     # Check we've unsubscribed from device messages
     unsubscribe_mock.assert_has_calls(
         (
-            call(script_runner.finish_moving, f"device.{STEPPER_MOTOR_TOPIC}.move.end"),
+            call(script_runner._on_move_end, f"device.{STEPPER_MOTOR_TOPIC}.move.end"),
             call(
                 script_runner._on_stepper_motor_error,
                 f"device.error.{STEPPER_MOTOR_TOPIC}",
@@ -117,6 +118,26 @@ def test_finish_moving(
             # Notify listeners that measure script has finished
             call("measure_script.end"),
         )
+    )
+
+
+def test_move_end_message() -> None:
+    """Test that the script progresses when a move.end message is received.
+
+    This uses the real pubsub functions, rather than mocks, to check that the
+    subscription stays alive (see issue #739).
+    """
+    runner = ScriptRunner(Script(Path(), 1, ({"angle": 0.0, "measurements": 1},)))
+    runner.start_moving()
+    assert runner.current_state == ScriptRunner.moving
+
+    pub.sendMessage(f"device.{STEPPER_MOTOR_TOPIC}.move.end", moved_to=0.0)
+    assert runner.current_state == ScriptRunner.waiting_to_measure
+
+    # Check that we unsubscribe on finish
+    runner.abort()
+    assert not pub.isSubscribed(
+        runner._on_move_end, f"device.{STEPPER_MOTOR_TOPIC}.move.end"
     )
 
 
